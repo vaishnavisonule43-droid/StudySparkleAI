@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+window.initArrayNotes = function () {
   // Copy buttons
   document.querySelectorAll(".copy-btn").forEach(button => {
     button.addEventListener("click", async () => {
@@ -188,4 +188,4 @@ document.addEventListener("DOMContentLoaded", () => {
   nextBtn.addEventListener("click", () => { stopTimer(); next(); });
   resetBtn.addEventListener("click", reset);
   reset();
-});
+};

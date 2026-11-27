@@ -38,18 +38,13 @@ const pageNavigation = document.getElementById("pageNavigation");
 let currentIndex = 0;
 let currentView = "notes";
 
+let arrayStylesLoaded = false;
+let arrayScriptLoaded = false;
+let arrayLoadToken = 0;
+
 /* =========================================
    YOUTUBE VIDEO DATA
 ========================================= */
-
-/*
-  videoId madhye khara YouTube video ID tak.
-  Udaharan:
-  https://www.youtube.com/watch?v=ABC123xyz
-  videoId: "ABC123xyz"
-
-  Khara ID nasel tar card YouTube search page open karel.
-*/
 
 const mainTopicVideos = [
     {
@@ -99,38 +94,44 @@ function isMobileView() {
 }
 
 function openSidebar() {
+    if (!sidebar || !mobileOverlay || !menuBtn) return;
+
     if (isMobileView()) {
         sidebar.classList.add("open");
         mobileOverlay.classList.add("show");
         document.body.classList.add("menu-open");
+
         menuBtn.setAttribute("aria-expanded", "true");
         mobileOverlay.setAttribute("aria-hidden", "false");
     } else {
-        pageLayout.classList.remove("sidebar-collapsed");
+        pageLayout?.classList.remove("sidebar-collapsed");
         menuBtn.setAttribute("aria-expanded", "true");
     }
 }
 
 function closeSidebar() {
+    if (!sidebar || !mobileOverlay || !menuBtn) return;
+
     if (isMobileView()) {
         sidebar.classList.remove("open");
         mobileOverlay.classList.remove("show");
         document.body.classList.remove("menu-open");
+
         menuBtn.setAttribute("aria-expanded", "false");
         mobileOverlay.setAttribute("aria-hidden", "true");
     } else {
-        pageLayout.classList.add("sidebar-collapsed");
+        pageLayout?.classList.add("sidebar-collapsed");
         menuBtn.setAttribute("aria-expanded", "false");
     }
 }
 
 function toggleSidebar() {
+    if (!sidebar || !menuBtn) return;
+
     if (isMobileView()) {
-        if (sidebar.classList.contains("open")) {
-            closeSidebar();
-        } else {
-            openSidebar();
-        }
+        sidebar.classList.contains("open")
+            ? closeSidebar()
+            : openSidebar();
     } else {
         const collapsed =
             pageLayout.classList.toggle("sidebar-collapsed");
@@ -142,26 +143,21 @@ function toggleSidebar() {
     }
 }
 
-if (menuBtn) {
-    menuBtn.addEventListener("click", toggleSidebar);
-}
-
-if (sidebarCloseBtn) {
-    sidebarCloseBtn.addEventListener("click", closeSidebar);
-}
-
-if (mobileOverlay) {
-    mobileOverlay.addEventListener("click", closeSidebar);
-}
+menuBtn?.addEventListener("click", toggleSidebar);
+sidebarCloseBtn?.addEventListener("click", closeSidebar);
+mobileOverlay?.addEventListener("click", closeSidebar);
 
 window.addEventListener("resize", () => {
+    if (!sidebar || !mobileOverlay) return;
+
     if (!isMobileView()) {
         sidebar.classList.remove("open");
         mobileOverlay.classList.remove("show");
         document.body.classList.remove("menu-open");
+
         mobileOverlay.setAttribute("aria-hidden", "true");
     } else {
-        pageLayout.classList.remove("sidebar-collapsed");
+        pageLayout?.classList.remove("sidebar-collapsed");
     }
 });
 
@@ -175,7 +171,8 @@ document.querySelectorAll(".group-heading").forEach(button => {
 
     if (!group) return;
 
-    const expanded = button.getAttribute("aria-expanded") !== "false";
+    const expanded =
+        button.getAttribute("aria-expanded") !== "false";
 
     group.classList.toggle("is-collapsed", !expanded);
 
@@ -213,28 +210,35 @@ function setActiveTopic(index) {
         `[data-note="${topic.id}"]`
     );
 
-    if (activeButton) {
-        activeButton.classList.add("active");
+    if (!activeButton) return;
 
-        const group = activeButton.closest(".topic-group");
+    activeButton.classList.add("active");
 
-        if (group && group.classList.contains("is-collapsed")) {
-            group.classList.remove("is-collapsed");
+    const group = activeButton.closest(".topic-group");
 
-            const groupButton = document.querySelector(
-                `[aria-controls="${group.id}"]`
-            );
+    if (group && group.classList.contains("is-collapsed")) {
+        group.classList.remove("is-collapsed");
 
-            if (groupButton) {
-                groupButton.setAttribute("aria-expanded", "true");
-            }
-        }
+        const groupButton = document.querySelector(
+            `[aria-controls="${group.id}"]`
+        );
 
-        activeButton.scrollIntoView({
-            behavior: "smooth",
-            block: "nearest"
-        });
+        groupButton?.setAttribute("aria-expanded", "true");
     }
+
+    activeButton.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+}
+
+function setActiveExternalTopic(noteId) {
+    document.querySelectorAll("[data-note]").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.getAttribute("data-note") === noteId
+        );
+    });
 }
 
 /* =========================================
@@ -267,7 +271,16 @@ function updateNavigation() {
 }
 
 /* =========================================
-   RENDER NOTES
+   VIDEO PLAYER HELPERS
+========================================= */
+
+function closeVideoPlayer() {
+    if (videoPlayer) videoPlayer.hidden = true;
+    if (youtubeFrame) youtubeFrame.src = "";
+}
+
+/* =========================================
+   RENDER NORMAL DS NOTES
 ========================================= */
 
 function renderTopic(index) {
@@ -276,7 +289,7 @@ function renderTopic(index) {
             <div class="notes-loading-placeholder">
                 <div class="loading-icon">📘</div>
                 <h2>No notes available</h2>
-                <p>Please check your topics array in ds-notes.js.</p>
+                <p>Please check your topics array.</p>
             </div>
         `;
         return;
@@ -285,10 +298,9 @@ function renderTopic(index) {
     if (index < 0 || index >= topics.length) return;
 
     currentIndex = index;
+    currentView = "notes";
 
     const topic = topics[currentIndex];
-
-    currentView = "notes";
 
     notesPanel.hidden = false;
     videosPanel.hidden = true;
@@ -313,129 +325,264 @@ function renderTopic(index) {
     setActiveTopic(currentIndex);
     updateNavigation();
 
-    if (searchInput) {
-        searchInput.value = "";
-    }
+    if (searchInput) searchInput.value = "";
 
     closeVideoPlayer();
 
-    if (isMobileView()) {
-        closeSidebar();
-    }
+    if (isMobileView()) closeSidebar();
 }
 
 /* =========================================
    PREVIOUS / NEXT BUTTONS
 ========================================= */
 
-if (prevBtn) {
-    prevBtn.addEventListener("click", () => {
-        if (currentIndex > 0) {
-            renderTopic(currentIndex - 1);
+prevBtn?.addEventListener("click", () => {
+    if (currentIndex > 0) {
+        renderTopic(currentIndex - 1);
 
-            window.scrollTo({
-                top: 0,
-                behavior: "smooth"
-            });
-        }
-    });
-}
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+    }
+});
 
-if (nextBtn) {
-    nextBtn.addEventListener("click", () => {
-        if (currentIndex < topics.length - 1) {
-            renderTopic(currentIndex + 1);
+nextBtn?.addEventListener("click", () => {
+    if (currentIndex < topics.length - 1) {
+        renderTopic(currentIndex + 1);
 
-            window.scrollTo({
-                top: 0,
-                behavior: "smooth"
-            });
-        }
-    });
-}
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+    }
+});
 
 /* =========================================
-   SIDEBAR TOPIC BUTTONS
-========================================= */
-
-
-/* =========================================
-   SIDEBAR TOPIC BUTTONS
-   Load Array notes in the main content area
-========================================= */
-
-
-/* =========================================
-   SIDEBAR TOPIC BUTTONS
-   Load Array notes from one HTML file
+   ARRAY TOPIC CONFIGURATION
 ========================================= */
 
 const externalTopicLinks = {
-"array-all": {
-    title: "Array",
-    section: "main.notes-container",
-    all: true
-},
+    "array-all": {
+        title: "Array",
+        all: true
+    },
+
     "array-intro": {
         title: "Introduction to Array",
         section: '[data-array-topic="array-intro"]'
     },
+
     "array-types": {
         title: "Types of Array",
         section: '[data-array-topic="array-types"]'
     },
+
     "array-access": {
         title: "Array Index and Accessing Elements",
         section: '[data-array-topic="array-access"]'
     },
+
     "array-insert": {
         title: "Insertion",
         section: "#array-insertion",
         parent: true
     },
+
     "array-delete": {
         title: "Deletion",
         section: "#array-deletion",
         parent: true
     },
+
     "array-search": {
         title: "Searching",
         section: "#array-searching",
         parent: true
     },
+
     "array-sort": {
         title: "Sorting an Array",
         section: '[data-array-topic="array-sort"]'
     },
+
     "array-pros": {
         title: "Advantages of Array",
         section: '[data-array-topic="array-pros"]'
     }
 };
 
-let externalTopicOrder = [];
-let externalTopicIndex = -1;
+/* =========================================
+   LOAD ARRAY CSS
+========================================= */
+
+async function loadArrayStyles() {
+    if (arrayStylesLoaded) return;
+
+    const response = await fetch("../css/array-notes.css");
+
+    if (!response.ok) {
+        throw new Error("Array CSS could not be loaded.");
+    }
+
+    let css = await response.text();
+
+    // Load Google Fonts separately.
+    const importMatch = css.match(
+        /@import\s+url\((['"]?)(.*?)\1\)\s*;/i
+    );
+
+    if (importMatch) {
+        const fontLink = document.createElement("link");
+        fontLink.rel = "stylesheet";
+        fontLink.href = importMatch[2];
+        document.head.appendChild(fontLink);
+
+        css = css.replace(importMatch[0], "");
+    }
+
+    const style = document.createElement("style");
+    style.id = "arrayNotesScopedStyles";
+
+    style.textContent = `
+        @scope (.array-notes-scope) {
+            ${css}
+        }
+
+        .array-notes-scope .layout {
+            grid-template-columns: minmax(0, 1fr);
+            width: 100%;
+        }
+    `;
+
+    document.head.appendChild(style);
+
+    arrayStylesLoaded = true;
+}
+
+/* =========================================
+   LOAD ARRAY JAVASCRIPT
+========================================= */
+
+async function loadArrayScript() {
+    if (arrayScriptLoaded) return;
+
+    await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+
+        script.src = "../js/ds-array.js";
+
+        script.onload = () => {
+            arrayScriptLoaded = true;
+            resolve();
+        };
+
+        script.onerror = () => {
+            reject(
+                new Error("Array JavaScript could not be loaded.")
+            );
+        };
+
+        document.body.appendChild(script);
+    });
+}
+
+/* =========================================
+   EXTRACT ARRAY CONTENT
+========================================= */
+
+function extractArrayContent(parsed, topic) {
+    if (topic.all) {
+        const hero = parsed.querySelector(".hero");
+        const layout = parsed.querySelector(".layout");
+
+        if (!layout) {
+            throw new Error("Array layout was not found.");
+        }
+
+        const layoutCopy = layout.cloneNode(true);
+
+        // Remove Array's own sidebar.
+        layoutCopy.querySelector(".side")?.remove();
+
+        return `
+            ${hero ? hero.outerHTML : ""}
+            ${layoutCopy.outerHTML}
+        `;
+    }
+
+    const selectedElement = parsed.querySelector(topic.section);
+
+    if (!selectedElement) {
+        throw new Error(
+            "Array section not found: " + topic.title
+        );
+    }
+
+    if (topic.parent) {
+        const parentSection =
+            selectedElement.closest("section");
+
+        if (parentSection) {
+            return parentSection.outerHTML;
+        }
+
+        let content = selectedElement.outerHTML;
+        let element = selectedElement.nextElementSibling;
+
+        const headingLevel = /^H[1-6]$/.test(
+            selectedElement.tagName
+        )
+            ? Number(selectedElement.tagName.substring(1))
+            : 6;
+
+        while (element) {
+            if (
+                /^H[1-6]$/.test(element.tagName) &&
+                Number(element.tagName.substring(1)) <= headingLevel
+            ) {
+                break;
+            }
+
+            content += element.outerHTML;
+            element = element.nextElementSibling;
+        }
+
+        return content;
+    }
+
+    return selectedElement.outerHTML;
+}
+
+/* =========================================
+   LOAD ARRAY NOTES IN SAME DS PAGE
+========================================= */
 
 async function loadExternalTopic(noteId) {
     const topic = externalTopicLinks[noteId];
 
     if (!topic) return false;
 
+    const thisLoad = ++arrayLoadToken;
+
+    currentView = "notes";
+
     notesPanel.hidden = false;
     videosPanel.hidden = true;
     searchResults.hidden = true;
-    pageNavigation.hidden = false;
-
-    currentView = "notes";
+    pageNavigation.hidden = true;
 
     notesPanel.innerHTML = `
         <div class="notes-loading-placeholder">
             <div class="loading-icon">📘</div>
-            <h2>Loading notes...</h2>
+            <h2>Loading Array Notes...</h2>
         </div>
     `;
 
     try {
+        await loadArrayStyles();
+        await loadArrayScript();
+
         const response = await fetch("ds-array.html");
 
         if (!response.ok) {
@@ -443,98 +590,53 @@ async function loadExternalTopic(noteId) {
         }
 
         const htmlText = await response.text();
-        
-const cssPath = "../css/array-notes.css";
-let arrayStylesheet = document.getElementById("arrayNotesStyles");
 
-if (!arrayStylesheet) {
-    arrayStylesheet = document.createElement("link");
-    arrayStylesheet.id = "arrayNotesStyles";
-    arrayStylesheet.rel = "stylesheet";
-    arrayStylesheet.href = cssPath;
-    document.head.appendChild(arrayStylesheet);
-}
-
-        const documentData = new DOMParser().parseFromString(
+        const parsed = new DOMParser().parseFromString(
             htmlText,
             "text/html"
         );
 
-        const selectedElement = documentData.querySelector(topic.section);
+        const contentHTML = extractArrayContent(
+            parsed,
+            topic
+        );
 
-        if (!selectedElement) {
-            throw new Error("Requested Array section was not found.");
-        }
-
-        let contentHTML = "";
-
-        if (topic.all) {
-            contentHTML = selectedElement.innerHTML;
-        } else if (topic.parent) {
-            const parentSection = selectedElement.closest("section");
-            const headingLevel = Number(
-                selectedElement.tagName.substring(1)
-            );
-
-            contentHTML = selectedElement.outerHTML;
-
-            let element = selectedElement.nextElementSibling;
-
-            while (element) {
-                if (
-                    /^H[1-6]$/.test(element.tagName) &&
-                    Number(element.tagName.substring(1)) <= headingLevel
-                ) {
-                    break;
-                }
-
-                contentHTML += element.outerHTML;
-                element = element.nextElementSibling;
-            }
-
-            if (!parentSection) {
-                throw new Error("Array operation section was not found.");
-            }
-        } else {
-            contentHTML = selectedElement.innerHTML;
-        }
+        // Prevent an older request from replacing a newer topic.
+        if (thisLoad !== arrayLoadToken) return true;
 
         notesPanel.innerHTML = `
-            <div class="notes-topic-heading">
-                <div class="welcome-badge">
-                    <span class="badge-dot"></span>
-                    DATA STRUCTURES NOTES
-                </div>
-                <h1>${topic.title}</h1>
-            </div>
-            <div class="notes-topic-content">
+            <div class="array-notes-scope">
                 ${contentHTML}
             </div>
         `;
 
-        document.querySelectorAll("[data-note]").forEach(button => {
-            button.classList.toggle(
-                "active",
-                button.getAttribute("data-note") === noteId
-            );
-        });
+        setActiveExternalTopic(noteId);
 
-        if (searchInput) {
-            searchInput.value = "";
-        }
+        if (searchInput) searchInput.value = "";
 
         closeVideoPlayer();
 
-        if (isMobileView()) {
-            closeSidebar();
+        // Run Array interactions after HTML insertion.
+        if (typeof window.initArrayNotes === "function") {
+            window.initArrayNotes();
         }
 
+        if (isMobileView()) closeSidebar();
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+
         return true;
+
     } catch (error) {
+        if (thisLoad !== arrayLoadToken) return true;
+
         notesPanel.innerHTML = `
             <div class="notes-loading-placeholder">
                 <div class="loading-icon">⚠️</div>
-                <h2>Unable to load notes</h2>
+                <h2>Unable to load Array Notes</h2>
                 <p>${escapeHTML(error.message)}</p>
             </div>
         `;
@@ -543,12 +645,18 @@ if (!arrayStylesheet) {
     }
 }
 
+/* =========================================
+   SIDEBAR TOPIC BUTTONS
+========================================= */
 
 document.querySelectorAll("[data-note]").forEach(button => {
     button.addEventListener("click", async () => {
         const noteId = button.getAttribute("data-note");
 
         if (await loadExternalTopic(noteId)) return;
+
+        // Invalidate any pending Array request.
+        arrayLoadToken++;
 
         const index = getTopicIndexById(noteId);
 
@@ -558,9 +666,8 @@ document.querySelectorAll("[data-note]").forEach(button => {
     });
 });
 
-
 /* =========================================
-   SEARCH TOPICS
+   SEARCH HELPERS
 ========================================= */
 
 function escapeHTML(value) {
@@ -576,6 +683,10 @@ function escapeHTML(value) {
         return entities[character];
     });
 }
+
+/* =========================================
+   SEARCH TOPICS
+========================================= */
 
 function showSearchResults(query) {
     const normalizedQuery = query.toLowerCase().trim();
@@ -599,7 +710,8 @@ function showSearchResults(query) {
                 .replace(/<[^>]*>/g, " ")
                 .toLowerCase();
 
-            return titleMatch || contentText.includes(normalizedQuery);
+            return titleMatch ||
+                contentText.includes(normalizedQuery);
         });
 
     notesPanel.hidden = true;
@@ -641,6 +753,8 @@ function showSearchResults(query) {
         .querySelectorAll("[data-result-index]")
         .forEach(button => {
             button.addEventListener("click", () => {
+                arrayLoadToken++;
+
                 const index = Number(
                     button.getAttribute("data-result-index")
                 );
@@ -650,11 +764,9 @@ function showSearchResults(query) {
         });
 }
 
-if (searchInput) {
-    searchInput.addEventListener("input", event => {
-        showSearchResults(event.target.value);
-    });
-}
+searchInput?.addEventListener("input", event => {
+    showSearchResults(event.target.value);
+});
 
 /* =========================================
    KEYBOARD SHORTCUTS
@@ -663,32 +775,34 @@ if (searchInput) {
 document.addEventListener("keydown", event => {
     const activeElement = document.activeElement;
 
-    const typing = activeElement &&
-        (
-            activeElement.tagName === "INPUT" ||
-            activeElement.tagName === "TEXTAREA" ||
-            activeElement.isContentEditable
-        );
+    const typing = activeElement && (
+        activeElement.tagName === "INPUT" ||
+        activeElement.tagName === "TEXTAREA" ||
+        activeElement.isContentEditable
+    );
 
-    if ((event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === "k") {
+    if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k"
+    ) {
         event.preventDefault();
-
-        if (searchInput) {
-            searchInput.focus();
-        }
-
+        searchInput?.focus();
         return;
     }
 
     if (typing || currentView !== "notes") return;
 
-    if (event.key === "ArrowRight" &&
-        currentIndex < topics.length - 1) {
+    if (
+        event.key === "ArrowRight" &&
+        currentIndex < topics.length - 1
+    ) {
         renderTopic(currentIndex + 1);
     }
 
-    if (event.key === "ArrowLeft" && currentIndex > 0) {
+    if (
+        event.key === "ArrowLeft" &&
+        currentIndex > 0
+    ) {
         renderTopic(currentIndex - 1);
     }
 
@@ -701,16 +815,6 @@ document.addEventListener("keydown", event => {
    VIDEO PLAYER
 ========================================= */
 
-function closeVideoPlayer() {
-    if (videoPlayer) {
-        videoPlayer.hidden = true;
-    }
-
-    if (youtubeFrame) {
-        youtubeFrame.src = "";
-    }
-}
-
 function openVideoPlayer(video) {
     if (!video) return;
 
@@ -719,9 +823,16 @@ function openVideoPlayer(video) {
             "https://www.youtube.com/results?search_query=" +
             encodeURIComponent(video.search || video.title);
 
-        window.open(searchURL, "_blank", "noopener,noreferrer");
+        window.open(
+            searchURL,
+            "_blank",
+            "noopener,noreferrer"
+        );
+
         return;
     }
+
+    if (!videoTitle || !youtubeFrame || !videoPlayer) return;
 
     videoTitle.textContent = video.title;
 
@@ -777,7 +888,6 @@ function renderVideoCards() {
 
                 <div class="video-card-content">
                     <h3>${escapeHTML(video.title)}</h3>
-
                     <p>${escapeHTML(video.description)}</p>
 
                     <span class="video-card-tag">
@@ -789,7 +899,8 @@ function renderVideoCards() {
         `;
     }).join("");
 
-    videoGrid.querySelectorAll("[data-video-index]")
+    videoGrid
+        .querySelectorAll("[data-video-index]")
         .forEach(button => {
             button.addEventListener("click", () => {
                 const index = Number(
@@ -805,54 +916,49 @@ function renderVideoCards() {
    OPEN VIDEO LIBRARY
 ========================================= */
 
-if (videosMenuBtn) {
-    videosMenuBtn.addEventListener("click", () => {
-        currentView = "videos";
+videosMenuBtn?.addEventListener("click", () => {
+    arrayLoadToken++;
 
-        notesPanel.hidden = true;
-        videosPanel.hidden = false;
-        searchResults.hidden = true;
-        pageNavigation.hidden = true;
+    currentView = "videos";
 
-        document.querySelectorAll("[data-note]").forEach(button => {
-            button.classList.remove("active");
-        });
+    notesPanel.hidden = true;
+    videosPanel.hidden = false;
+    searchResults.hidden = true;
+    pageNavigation.hidden = true;
 
-        renderVideoCards();
-
-        if (isMobileView()) {
-            closeSidebar();
-        }
-
-        videosPanel.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
+    document.querySelectorAll("[data-note]").forEach(button => {
+        button.classList.remove("active");
     });
-}
+
+    renderVideoCards();
+
+    if (isMobileView()) closeSidebar();
+
+    videosPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+});
 
 /* =========================================
    BACK TO NOTES
 ========================================= */
 
-if (backToNotesBtn) {
-    backToNotesBtn.addEventListener("click", () => {
-        renderTopic(currentIndex);
+backToNotesBtn?.addEventListener("click", () => {
+    arrayLoadToken++;
+    renderTopic(currentIndex);
 
-        notesPanel.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
+    notesPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
     });
-}
+});
 
 /* =========================================
    CLOSE VIDEO
 ========================================= */
 
-if (closePlayerBtn) {
-    closePlayerBtn.addEventListener("click", closeVideoPlayer);
-}
+closePlayerBtn?.addEventListener("click", closeVideoPlayer);
 
 /* =========================================
    INITIALIZE PAGE
@@ -872,4 +978,6 @@ if (Array.isArray(topics) && topics.length > 0) {
 
 renderVideoCards();
 
-console.log("StudySpark AI Data Structures page initialized.");
+console.log(
+    "StudySpark AI Data Structures page initialized."
+);
