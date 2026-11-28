@@ -1,6 +1,7 @@
 /* =========================================
    STUDYSPARK AI — DATA STRUCTURES
    Navigation, Search, Sidebar & Videos
+   Array + Linked List Integration
 ========================================= */
 
 "use strict";
@@ -41,6 +42,24 @@ let currentView = "notes";
 let arrayStylesLoaded = false;
 let arrayScriptLoaded = false;
 let arrayLoadToken = 0;
+
+let linkedListStylesLoaded = false;
+let linkedListLoadToken = 0;
+
+/* =========================================
+   FILE PATHS
+   ds-notes.html is inside html folder.
+========================================= */
+
+const FILE_PATHS = {
+    arrayHTML: "./ds-array.html",
+    arrayCSS: "../css/array-notes.css",
+    arrayJS: "../js/ds-array.js",
+
+    linkedListHTML: "./ds-linked-list.html",
+    linkedListCSS: "../css/ds-linked-list.css",
+    linkedListJS: "../js/ds-linked-list.js"
+};
 
 /* =========================================
    YOUTUBE VIDEO DATA
@@ -280,6 +299,24 @@ function closeVideoPlayer() {
 }
 
 /* =========================================
+   HTML ESCAPE
+========================================= */
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return entities[character];
+    });
+}
+
+/* =========================================
    RENDER NORMAL DS NOTES
 ========================================= */
 
@@ -296,6 +333,9 @@ function renderTopic(index) {
     }
 
     if (index < 0 || index >= topics.length) return;
+
+    arrayLoadToken++;
+    linkedListLoadToken++;
 
     currentIndex = index;
     currentView = "notes";
@@ -314,7 +354,7 @@ function renderTopic(index) {
                 DATA STRUCTURES NOTES
             </div>
 
-            <h1>${topic.title}</h1>
+            <h1>${escapeHTML(topic.title)}</h1>
         </div>
 
         <div class="notes-topic-content">
@@ -413,21 +453,39 @@ const externalTopicLinks = {
 };
 
 /* =========================================
-   LOAD ARRAY CSS
+   LINKED LIST TOPIC CONFIGURATION
 ========================================= */
 
-async function loadArrayStyles() {
-    if (arrayStylesLoaded) return;
+const linkedListTopicLinks = {
+    "linked-intro": "#intro",
+    "linked-types": "#types",
+    "linked-insert": "#operations",
+    "linked-delete": "#operations",
+    "linked-traverse": "#algorithms"
+};
 
-    const response = await fetch("../css/array-notes.css");
+/* =========================================
+   LOAD EXTERNAL CSS
+========================================= */
+
+async function loadScopedStyles({
+    url,
+    styleId,
+    scopeClass,
+    extraCSS = ""
+}) {
+    if (document.getElementById(styleId)) return;
+
+    const response = await fetch(url);
 
     if (!response.ok) {
-        throw new Error("Array CSS could not be loaded.");
+        throw new Error(
+            `CSS file not found: ${url} (${response.status})`
+        );
     }
 
     let css = await response.text();
 
-    // Load Google Fonts separately.
     const importMatch = css.match(
         /@import\s+url\((['"]?)(.*?)\1\)\s*;/i
     );
@@ -442,20 +500,37 @@ async function loadArrayStyles() {
     }
 
     const style = document.createElement("style");
-    style.id = "arrayNotesScopedStyles";
+    style.id = styleId;
 
     style.textContent = `
-        @scope (.array-notes-scope) {
+        @scope (.${scopeClass}) {
             ${css}
         }
 
-        .array-notes-scope .layout {
-            grid-template-columns: minmax(0, 1fr);
-            width: 100%;
-        }
+        ${extraCSS}
     `;
 
     document.head.appendChild(style);
+}
+
+/* =========================================
+   LOAD ARRAY CSS
+========================================= */
+
+async function loadArrayStyles() {
+    if (arrayStylesLoaded) return;
+
+    await loadScopedStyles({
+        url: FILE_PATHS.arrayCSS,
+        styleId: "arrayNotesScopedStyles",
+        scopeClass: "array-notes-scope",
+        extraCSS: `
+            .array-notes-scope .layout {
+                grid-template-columns: minmax(0, 1fr);
+                width: 100%;
+            }
+        `
+    });
 
     arrayStylesLoaded = true;
 }
@@ -470,7 +545,7 @@ async function loadArrayScript() {
     await new Promise((resolve, reject) => {
         const script = document.createElement("script");
 
-        script.src = "../js/ds-array.js";
+        script.src = FILE_PATHS.arrayJS;
 
         script.onload = () => {
             arrayScriptLoaded = true;
@@ -479,7 +554,9 @@ async function loadArrayScript() {
 
         script.onerror = () => {
             reject(
-                new Error("Array JavaScript could not be loaded.")
+                new Error(
+                    `Array JS file not found: ${FILE_PATHS.arrayJS}`
+                )
             );
         };
 
@@ -497,12 +574,13 @@ function extractArrayContent(parsed, topic) {
         const layout = parsed.querySelector(".layout");
 
         if (!layout) {
-            throw new Error("Array layout was not found.");
+            throw new Error(
+                "Array layout was not found in ds-array.html."
+            );
         }
 
         const layoutCopy = layout.cloneNode(true);
 
-        // Remove Array's own sidebar.
         layoutCopy.querySelector(".side")?.remove();
 
         return `
@@ -515,7 +593,7 @@ function extractArrayContent(parsed, topic) {
 
     if (!selectedElement) {
         throw new Error(
-            "Array section not found: " + topic.title
+            `Array section not found: ${topic.title}`
         );
     }
 
@@ -565,6 +643,8 @@ async function loadExternalTopic(noteId) {
 
     const thisLoad = ++arrayLoadToken;
 
+    linkedListLoadToken++;
+
     currentView = "notes";
 
     notesPanel.hidden = false;
@@ -581,12 +661,15 @@ async function loadExternalTopic(noteId) {
 
     try {
         await loadArrayStyles();
-        await loadArrayScript();
 
-        const response = await fetch("ds-array.html");
+        if (thisLoad !== arrayLoadToken) return true;
+
+        const response = await fetch(FILE_PATHS.arrayHTML);
 
         if (!response.ok) {
-            throw new Error("Could not load ds-array.html.");
+            throw new Error(
+                `Array HTML file not found: ${FILE_PATHS.arrayHTML} (${response.status})`
+            );
         }
 
         const htmlText = await response.text();
@@ -601,7 +684,6 @@ async function loadExternalTopic(noteId) {
             topic
         );
 
-        // Prevent an older request from replacing a newer topic.
         if (thisLoad !== arrayLoadToken) return true;
 
         notesPanel.innerHTML = `
@@ -610,13 +692,16 @@ async function loadExternalTopic(noteId) {
             </div>
         `;
 
+        await loadArrayScript();
+
+        if (thisLoad !== arrayLoadToken) return true;
+
         setActiveExternalTopic(noteId);
 
         if (searchInput) searchInput.value = "";
 
         closeVideoPlayer();
 
-        // Run Array interactions after HTML insertion.
         if (typeof window.initArrayNotes === "function") {
             window.initArrayNotes();
         }
@@ -633,10 +718,193 @@ async function loadExternalTopic(noteId) {
     } catch (error) {
         if (thisLoad !== arrayLoadToken) return true;
 
+        console.error("Array Notes Error:", error);
+
         notesPanel.innerHTML = `
             <div class="notes-loading-placeholder">
                 <div class="loading-icon">⚠️</div>
                 <h2>Unable to load Array Notes</h2>
+                <p>${escapeHTML(error.message)}</p>
+                <p>Please check the Array HTML, CSS and JS file paths.</p>
+            </div>
+        `;
+
+        return true;
+    }
+}
+
+/* =========================================
+   LOAD LINKED LIST CSS
+========================================= */
+
+async function loadLinkedListStyles() {
+    if (linkedListStylesLoaded) return;
+
+    await loadScopedStyles({
+        url: FILE_PATHS.linkedListCSS,
+        styleId: "linkedListScopedStyles",
+        scopeClass: "linked-list-notes-scope",
+        extraCSS: `
+            .linked-list-notes-scope .page-shell {
+                width: 100%;
+                max-width: 100%;
+                margin: 0;
+                padding: 20px;
+            }
+
+            .linked-list-notes-scope .content-layout {
+                display: block;
+            }
+
+            .linked-list-notes-scope .contents-card {
+                display: none;
+            }
+
+            .linked-list-notes-scope .notes-content {
+                width: 100%;
+                max-width: 100%;
+            }
+        `
+    });
+
+    linkedListStylesLoaded = true;
+}
+
+/* =========================================
+   LOAD LINKED LIST JAVASCRIPT
+   The Linked List script supplied earlier is
+   a self-running IIFE, not an initializer.
+========================================= */
+
+async function runLinkedListScript() {
+    return new Promise((resolve, reject) => {
+        const oldScript = document.getElementById(
+            "linkedListRuntimeScript"
+        );
+
+        oldScript?.remove();
+
+        const script = document.createElement("script");
+
+        script.id = "linkedListRuntimeScript";
+        script.src = FILE_PATHS.linkedListJS;
+
+        script.onload = () => resolve();
+
+        script.onerror = () => {
+            reject(
+                new Error(
+                    `Linked List JS file not found: ${FILE_PATHS.linkedListJS}`
+                )
+            );
+        };
+
+        document.body.appendChild(script);
+    });
+}
+
+/* =========================================
+   LOAD LINKED LIST NOTES IN SAME DS PAGE
+========================================= */
+
+async function loadLinkedListTopic(noteId) {
+    const sectionSelector = linkedListTopicLinks[noteId];
+
+    if (!sectionSelector) return false;
+
+    const thisLoad = ++linkedListLoadToken;
+
+    arrayLoadToken++;
+
+    currentView = "notes";
+
+    notesPanel.hidden = false;
+    videosPanel.hidden = true;
+    searchResults.hidden = true;
+    pageNavigation.hidden = true;
+
+    notesPanel.innerHTML = `
+        <div class="notes-loading-placeholder">
+            <div class="loading-icon">📘</div>
+            <h2>Loading Linked List Notes...</h2>
+        </div>
+    `;
+
+    try {
+        await loadLinkedListStyles();
+
+        if (thisLoad !== linkedListLoadToken) return true;
+
+        const response = await fetch(FILE_PATHS.linkedListHTML);
+
+        if (!response.ok) {
+            throw new Error(
+                `Linked List HTML file not found: ${FILE_PATHS.linkedListHTML} (${response.status})`
+            );
+        }
+
+        const html = await response.text();
+
+        const parsed = new DOMParser().parseFromString(
+            html,
+            "text/html"
+        );
+
+        const hero = parsed.querySelector(".hero");
+        const article = parsed.querySelector(".notes-content");
+
+        if (!article) {
+            throw new Error(
+                "Linked List .notes-content was not found."
+            );
+        }
+
+        if (thisLoad !== linkedListLoadToken) return true;
+
+        notesPanel.innerHTML = `
+            <div class="linked-list-notes-scope">
+                <div class="page-shell">
+                    ${hero ? hero.outerHTML : ""}
+
+                    <div class="content-layout">
+                        ${article.outerHTML}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        setActiveExternalTopic(noteId);
+
+        if (searchInput) searchInput.value = "";
+
+        closeVideoPlayer();
+
+        if (isMobileView()) closeSidebar();
+
+        await runLinkedListScript();
+
+        if (thisLoad !== linkedListLoadToken) return true;
+
+        requestAnimationFrame(() => {
+            const target = notesPanel.querySelector(sectionSelector);
+
+            target?.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        });
+
+        return true;
+
+    } catch (error) {
+        if (thisLoad !== linkedListLoadToken) return true;
+
+        console.error("Linked List Notes Error:", error);
+
+        notesPanel.innerHTML = `
+            <div class="notes-loading-placeholder">
+                <div class="loading-icon">⚠️</div>
+                <h2>Unable to load Linked List Notes</h2>
                 <p>${escapeHTML(error.message)}</p>
             </div>
         `;
@@ -653,10 +921,12 @@ document.querySelectorAll("[data-note]").forEach(button => {
     button.addEventListener("click", async () => {
         const noteId = button.getAttribute("data-note");
 
+        if (await loadLinkedListTopic(noteId)) return;
+
         if (await loadExternalTopic(noteId)) return;
 
-        // Invalidate any pending Array request.
         arrayLoadToken++;
+        linkedListLoadToken++;
 
         const index = getTopicIndexById(noteId);
 
@@ -665,24 +935,6 @@ document.querySelectorAll("[data-note]").forEach(button => {
         }
     });
 });
-
-/* =========================================
-   SEARCH HELPERS
-========================================= */
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => {
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        };
-
-        return entities[character];
-    });
-}
 
 /* =========================================
    SEARCH TOPICS
@@ -753,8 +1005,6 @@ function showSearchResults(query) {
         .querySelectorAll("[data-result-index]")
         .forEach(button => {
             button.addEventListener("click", () => {
-                arrayLoadToken++;
-
                 const index = Number(
                     button.getAttribute("data-result-index")
                 );
@@ -918,6 +1168,7 @@ function renderVideoCards() {
 
 videosMenuBtn?.addEventListener("click", () => {
     arrayLoadToken++;
+    linkedListLoadToken++;
 
     currentView = "videos";
 
@@ -946,6 +1197,8 @@ videosMenuBtn?.addEventListener("click", () => {
 
 backToNotesBtn?.addEventListener("click", () => {
     arrayLoadToken++;
+    linkedListLoadToken++;
+
     renderTopic(currentIndex);
 
     notesPanel.scrollIntoView({
@@ -966,7 +1219,7 @@ closePlayerBtn?.addEventListener("click", closeVideoPlayer);
 
 if (Array.isArray(topics) && topics.length > 0) {
     renderTopic(0);
-} else {
+} else if (notesPanel) {
     notesPanel.innerHTML = `
         <div class="notes-loading-placeholder">
             <div class="loading-icon">⚠️</div>

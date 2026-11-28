@@ -1751,3 +1751,148 @@ details p {
     transition-duration: 0.001ms !important;
   }
 }
+/* =========================================
+   STUDYSPARK AI — LINKED LIST FIXES
+========================================= */
+
+/* Better output visibility */
+.output-box {
+  background: #211e36;
+  border-color: #393451;
+}
+
+.output-box span {
+  color: #75e0b2;
+}
+
+.output-box code {
+  color: #e6fff4;
+  background: transparent;
+}
+
+/* Better visualizer spacing */
+.type-visual {
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b9a6f7 #f5f1ff;
+}
+
+.type-node {
+  flex-shrink: 0;
+}
+
+.type-null {
+  white-space: nowrap;
+}
+
+/* Better simulator scrolling */
+.sim-list-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: #b9a6f7 #f5f1ff;
+}
+
+.sim-list {
+  width: max-content;
+}
+
+/* Better button interaction */
+.action-btn:focus-visible,
+.type-tab:focus-visible,
+.copy-btn:focus-visible,
+.sim-node-box:focus-visible,
+.header-link:focus-visible,
+.theme-toggle:focus-visible {
+  outline: 3px solid rgba(120, 87, 246, 0.35);
+  outline-offset: 3px;
+}
+
+/* Better selected node */
+.sim-node-box.selected {
+  border-color: var(--ds-pink);
+  background: #fff0f8;
+  transform: translateY(-3px);
+}
+
+/* Prevent long code from breaking layout */
+pre.code-block {
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #8273bd #211e36;
+}
+
+/* Smooth card hover */
+.note-card,
+.operation-card,
+.type-tab,
+.action-btn {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mobile improvements */
+@media (max-width: 520px) {
+  .type-visual {
+    min-height: 135px;
+    gap: 6px;
+  }
+
+  .type-loop {
+    left: 10%;
+    right: 10%;
+  }
+
+  .sim-message {
+    padding: 12px 15px;
+    line-height: 1.6;
+  }
+
+  .copy-btn {
+    min-height: 30px;
+  }
+
+  .note-card h3 {
+    font-size: 18px;
+  }
+}
+
+/* Respect user's reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+/* FIX: CODE TEXT NOT VISIBLE */
+
+pre.code-block {
+  position: relative;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 22px 18px;
+  padding-top: 55px;
+  background: #211e36 !important;
+  color: #f4f0ff !important;
+  border: 1px solid #393451;
+  border-radius: 12px;
+  overflow-x: auto;
+  white-space: pre;
+  opacity: 1;
+}
+
+pre.code-block code {
+  display: block;
+  color: #f4f0ff !important;
+  background: transparent !important;
+  font-family: Consolas, monospace;
+  font-size: 14px !important;
+  line-height: 1.8;
+  white-space: pre;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+pre.code-block .copy-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
